@@ -9,7 +9,11 @@ services:
     restart: unless-stopped
 
   api:
-    build: ./api
+    build:
+      context: ./api
+      labels:
+        org.opencontainers.image.source: ${REPO_URL:-https://github.com/eldk24/DriveLabVR}
+        org.opencontainers.image.description: "DriveLab VR - API FastAPI (telemetria, IA, Telegram)"
     image: ${REGISTRO:-drivelab}/drivelab-api:${TAG:-local}
     container_name: drivelab-api
     ports: ["8000:8000"]
@@ -27,7 +31,11 @@ services:
     restart: unless-stopped
 
   sensor-pulso:
-    build: ./iot
+    build:
+      context: ./iot
+      labels:
+        org.opencontainers.image.source: ${REPO_URL:-https://github.com/eldk24/DriveLabVR}
+        org.opencontainers.image.description: "DriveLab VR - sensor de pulso IoT (MQTT)"
     image: ${REGISTRO:-drivelab}/drivelab-sensor:${TAG:-local}
     container_name: drivelab-sensor-pulso
     environment: { MQTT_BROKER: mosquitto }
