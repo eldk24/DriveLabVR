@@ -264,6 +264,7 @@ public static class CircuitoVegas
             string L = lado < 0 ? "izquierdo" : "derecho";
             float a = lado * Muro, b = lado * (Muro + 0.55f);
             Barrido("Muro interior " + L, 0, n, new[] { new Vector2(a, 0f), new Vector2(a, 1.1f) }, muro, 6f, new Vector2(-lado, 0), true);
+            PanelesAuspiciadores(lado, L);
             Barrido("Muro superior " + L, 0, n, new[] { new Vector2(a, 1.1f), new Vector2(b, 1.1f) }, MatTex("MuroGris", null, new Color(0.5f, 0.5f, 0.55f)), 6f, new Vector2(0, 1), false);
             Barrido("Muro exterior " + L, 0, n, new[] { new Vector2(b, 1.1f), new Vector2(b, 0f) }, muro, 6f, new Vector2(lado, 0), false);
             Barrido("Reja " + L + " A", 0, n, new[] { new Vector2(lado * (Muro + 0.3f), 1.1f), new Vector2(lado * (Muro + 0.3f), 3.8f) }, reja, 3f, new Vector2(-lado, 0), false);
@@ -274,6 +275,61 @@ public static class CircuitoVegas
             for (int i = 0; i < n; i += 4)
                 Cubo("Poste", postes, P[i] + D[i] * lado * (Muro + 0.3f) + Vector3.up * 2.45f, new Vector3(0.08f, 2.7f, 0.08f), gris, false, Quaternion.LookRotation(T[i]));
         }
+    }
+
+    // Publicidad de auspiciadores pegada a la cara interior del muro, debajo de la reja (como en la F1).
+    // Un solo mesh por lado: paneles de ~4 m (dos tramos de 2 m) que alternan los logos del atlas 2x4.
+    static readonly string RutaAuspiciadores = "Assets/Auspiciadores/auspiciadores_muro.png";
+    const int LogosAtlas = 7;
+
+    static void PanelesAuspiciadores(float lado, string L)
+    {
+        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(RutaAuspiciadores);
+        if (tex == null) return;
+        var ti = AssetImporter.GetAtPath(RutaAuspiciadores) as TextureImporter;
+        if (ti != null && (ti.wrapMode != TextureWrapMode.Clamp || ti.maxTextureSize < 2048 || ti.anisoLevel < 4))
+        { ti.wrapMode = TextureWrapMode.Clamp; ti.maxTextureSize = 2048; ti.anisoLevel = 8; ti.SaveAndReimport(); tex = AssetDatabase.LoadAssetAtPath<Texture2D>(RutaAuspiciadores); }
+        var mat = Unlit("Auspiciadores muro", tex);
+
+        int n = P.Count;
+        float off = lado * (Muro - 0.03f), y0 = 0.1f, y1 = 1.0f;
+        // Sentido de lectura: el texto debe leerse de izquierda a derecha visto desde la pista
+        bool alDerecho = Vector3.Dot(Vector3.Cross(Vector3.up, D[0] * lado), T[0]) > 0f;
+        var v = new List<Vector3>(); var uv = new List<Vector2>(); var tri = new List<int>();
+        int logo = lado > 0 ? 3 : 0;
+        for (int i = 0; i + 2 <= n; i += 2, logo++)
+        {
+            int t = logo % LogosAtlas;
+            float u0 = (t % 2) * 0.5f + 0.003f, u1 = u0 + 0.5f - 0.006f;
+            float vArriba = 1f - (t / 2) * 0.25f - 0.004f, vAbajo = vArriba - 0.25f + 0.008f;
+            int s = v.Count;
+            for (int c = 0; c < 3; c++)
+            {
+                int k = (i + c) % n;
+                float f = c / 2f; float u = alDerecho ? Mathf.Lerp(u0, u1, f) : Mathf.Lerp(u1, u0, f);
+                Vector3 b = P[k] + D[k] * off;
+                v.Add(b + Vector3.up * y0); uv.Add(new Vector2(u, vAbajo));
+                v.Add(b + Vector3.up * y1); uv.Add(new Vector2(u, vArriba));
+            }
+            for (int c = 0; c < 2; c++)
+            {
+                int a = s + c * 2;
+                // Cara hacia la pista (normal = -D·lado)
+                Vector3 nrm = Vector3.Cross(v[a + 1] - v[a], v[a + 2] - v[a]);
+                if (Vector3.Dot(nrm, -D[(i + c) % n] * lado) >= 0f) tri.AddRange(new[] { a, a + 1, a + 2, a + 2, a + 1, a + 3 });
+                else tri.AddRange(new[] { a, a + 2, a + 1, a + 2, a + 3, a + 1 });
+            }
+        }
+        var mesh = new Mesh { name = "Auspiciadores " + L, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        mesh.SetVertices(v); mesh.SetUVs(0, uv); mesh.SetTriangles(tri, 0); mesh.RecalculateNormals(); mesh.RecalculateBounds();
+        System.IO.Directory.CreateDirectory("Assets/Mallas/Vegas");
+        string ruta = "Assets/Mallas/Vegas/Auspiciadores_" + L + ".asset";
+        AssetDatabase.DeleteAsset(ruta); AssetDatabase.CreateAsset(mesh, ruta);
+        var go = new GameObject("Publicidad auspiciadores muro " + L);
+        go.transform.SetParent(raiz);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = mat;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
     }
 
     static void Farolas()

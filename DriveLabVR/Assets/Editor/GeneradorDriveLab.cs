@@ -45,7 +45,7 @@ public static class GeneradorDriveLab
         foreach (var r in new[] { raizEscuela, raizPista })
             foreach (var t in r.GetComponentsInChildren<Transform>())
                 if (t.GetComponent<Peaton>() == null && t.GetComponentInParent<Peaton>() == null &&
-                    t.GetComponentInParent<Semaforo>() == null && t.GetComponentInParent<PuntoControl>() == null && t.GetComponentInParent<PantallaGigante>() == null)
+                    t.GetComponentInParent<Semaforo>() == null && t.GetComponentInParent<PuntoControl>() == null && t.GetComponentInParent<PantallaGigante>() == null && t.GetComponentInParent<PersonaNPC>() == null && t.GetComponentInParent<MovimientoRuta>() == null && t.GetComponentInParent<Peaton>() == null)
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.OccludeeStatic);
 
         ConfigProyecto();
@@ -98,32 +98,16 @@ public static class GeneradorDriveLab
             for (float z = -62f; z <= 62f; z += 6f)
                 if (!CercaDeCruce(z)) Cubo("Linea", raiz, new Vector3(x, 0.046f, z), new Vector3(0.15f, 0.01f, 3f), amarillo, false);
 
-        // Manzanas con veredas y edificios
-        var rnd = new System.Random(7);
-        Color[] colores = { new Color(0.85f, 0.75f, 0.6f), new Color(0.7f, 0.78f, 0.85f), new Color(0.9f, 0.88f, 0.82f),
-                            new Color(0.78f, 0.6f, 0.55f), new Color(0.65f, 0.72f, 0.65f), new Color(0.88f, 0.8f, 0.55f) };
-        var vidrio = Mat("Ventanas", new Color(0.35f, 0.5f, 0.65f));
+        // Manzanas con veredas: el colegio (SE) se arma aquí; el resto (parque, edificios, casas, grifo, mobiliario,
+        // personas, tráfico y alrededores) lo llena EscuelaViva con los modelos de la TA5
+        var vereda2 = vereda;
         foreach (float cx in new[] { -30f, 30f })
             foreach (float cz in new[] { -30f, 30f })
             {
-                Cubo("Vereda", raiz, new Vector3(cx, 0.09f, cz), new Vector3(49f, 0.18f, 49f), vereda, true);
-                bool colegio = cx > 0 && cz < 0;
-                if (colegio) { Colegio(raiz, new Vector3(cx, 0, cz)); continue; }
-                foreach (float dx in new[] { -11f, 11f })
-                    foreach (float dz in new[] { -11f, 11f })
-                    {
-                        float h = 8f + (float)rnd.NextDouble() * 22f;
-                        var c = colores[rnd.Next(colores.Length)];
-                        var e = Cubo("Edificio", raiz, new Vector3(cx + dx, 0.18f + h / 2f, cz + dz), new Vector3(16f, h, 16f), Mat("Edif" + c, c), true);
-                        for (float y = 3f; y < h - 1f; y += 3.2f)
-                            Cubo("Ventanas", e.transform.parent, new Vector3(cx + dx, 0.18f + y, cz + dz), new Vector3(16.1f, 1.2f, 16.1f), vidrio, false);
-                    }
-                for (float t = -20f; t <= 20f; t += 13.3f)
-                {
-                    Arbol(raiz, new Vector3(cx + t, 0.18f, cz - 22.5f));
-                    Arbol(raiz, new Vector3(cx + t, 0.18f, cz + 22.5f));
-                }
+                Cubo("Vereda", raiz, new Vector3(cx, 0.09f, cz), new Vector3(49f, 0.18f, 49f), vereda2, true);
+                if (cx > 0 && cz < 0) Colegio(raiz, new Vector3(cx, 0, cz));
             }
+        EscuelaViva.Construir(raiz);
 
         // Semáforos en el cruce central (Norte-Sur contra Este-Oeste)
         var grupoNS = 0f; var grupoEO = 11.5f;

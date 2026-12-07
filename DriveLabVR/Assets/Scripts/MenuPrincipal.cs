@@ -26,14 +26,17 @@ public class MenuPrincipal : MonoBehaviour
         if (contenido.activeSelf != visible) { contenido.SetActive(visible); visibleDesde = Time.time; }
         if (!visible) return;
 
-        float stick = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick).y + OVRInput.Get(OVRInput.Axis2D.SecondaryThumbstick).y;
+        float stick = OVRInput.Get(OVRInput.Axis2D.PrimaryThumbstick).y + OVRInput.Get(OVRInput.Axis2D.SecondaryThumbstick).y + Mando.StickIzqY;
         bool arriba = EntradaTeclado.Presionar(KeyCode.W) || EntradaTeclado.Presionar(KeyCode.UpArrow) || (stick > 0.6f && Time.time - ultimoStick > 0.3f);
         bool abajo = EntradaTeclado.Presionar(KeyCode.S) || EntradaTeclado.Presionar(KeyCode.DownArrow) || (stick < -0.6f && Time.time - ultimoStick > 0.3f);
         if (Mathf.Abs(stick) > 0.6f && (arriba || abajo)) ultimoStick = Time.time;
+        arriba |= Mando.Presionar(Mando.Boton.Arriba);
+        abajo |= Mando.Presionar(Mando.Boton.Abajo);
         if (arriba) sel = 0;
         if (abajo) sel = 1;
         bool ok = EntradaTeclado.Presionar(KeyCode.Return) || EntradaTeclado.Presionar(KeyCode.Space) ||
-                  OVRInput.GetDown(OVRInput.Button.One) || OVRInput.GetDown(OVRInput.Button.Three);
+                  OVRInput.GetDown(OVRInput.Button.One) || OVRInput.GetDown(OVRInput.Button.Three) ||
+                  Mando.Presionar(Mando.Boton.A) || Mando.Presionar(Mando.Boton.Start);
         if (ok && Time.time - visibleDesde > 0.4f) { if (sel == 0) g.IniciarEscuela(); else g.IniciarPista(); return; }
 
         // Animación: el marco se desliza a la tarjeta elegida y late suavemente

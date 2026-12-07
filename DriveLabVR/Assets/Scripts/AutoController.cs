@@ -56,6 +56,16 @@ public class AutoController : MonoBehaviour
             br = Mathf.Max(br, OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger));
             rv = Mathf.Max(rv, Mathf.Max(0f, -stick.y));
             if (Mathf.Abs(stick.x) > 0.1f) st = stick.x;
+
+            // Mando de PC (Xbox / XInput): RT acelera, LT frena, B reversa, stick izquierdo gira
+            if (Mando.Conectado)
+            {
+                th = Mathf.Max(th, Mando.GatilloDer);
+                br = Mathf.Max(br, Mando.GatilloIzq);
+                if (Mando.Mantener(Mando.Boton.B)) rv = 1f;
+                float sx = Mando.StickIzqX;
+                if (Mathf.Abs(sx) > 0.01f) st = Mathf.Sign(sx) * sx * sx;   // curva cuadrática: más precisión cerca del centro
+            }
         }
         reversa = rv;
         acelerador = Mathf.MoveTowards(acelerador, th, Time.deltaTime * 3f);

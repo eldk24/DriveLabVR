@@ -14,7 +14,7 @@ public class VistaMonitor : MonoBehaviour
 
     void Update()
     {
-        if (EntradaTeclado.Presionar(KeyCode.V)) { activa = !activa; Aplicar(); }
+        if (EntradaTeclado.Presionar(KeyCode.V) || Mando.Presionar(Mando.Boton.Back)) { activa = !activa; Aplicar(); }
     }
 
     void Aplicar()

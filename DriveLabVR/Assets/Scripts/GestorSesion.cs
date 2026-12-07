@@ -63,14 +63,14 @@ public class GestorSesion : MonoBehaviour
     void Update()
     {
         // ---- Teclas generales (el menú principal tiene su propio script) ----
-        bool menu = EntradaTeclado.Presionar(KeyCode.Escape) || EntradaTeclado.Presionar(KeyCode.M) || OVRInput.GetDown(OVRInput.Button.Start);
-        bool reiniciar = EntradaTeclado.Presionar(KeyCode.R) || OVRInput.GetDown(OVRInput.Button.PrimaryThumbstick);
+        bool menu = EntradaTeclado.Presionar(KeyCode.Escape) || EntradaTeclado.Presionar(KeyCode.M) || OVRInput.GetDown(OVRInput.Button.Start) || Mando.Presionar(Mando.Boton.Start);
+        bool reiniciar = EntradaTeclado.Presionar(KeyCode.R) || OVRInput.GetDown(OVRInput.Button.PrimaryThumbstick) || Mando.Presionar(Mando.Boton.Y);
 
         if (modo == Modo.Menu) return;
         if (modo == Modo.Resultados)
         {
             if (reiniciar) { if (ultimoModo == Modo.Escuela) IniciarEscuela(); else IniciarPista(); }
-            else if (menu || EntradaTeclado.Presionar(KeyCode.Return) || EntradaTeclado.Presionar(KeyCode.Space) || OVRInput.GetDown(OVRInput.Button.One)) IrAlMenu();
+            else if (menu || EntradaTeclado.Presionar(KeyCode.Return) || EntradaTeclado.Presionar(KeyCode.Space) || OVRInput.GetDown(OVRInput.Button.One) || Mando.Presionar(Mando.Boton.A)) IrAlMenu();
             return;
         }
         if (menu) { IrAlMenu(); return; }
@@ -144,6 +144,7 @@ public class GestorSesion : MonoBehaviour
         if (modo != Modo.Escuela) return;
         infracciones.Add(texto);
         puntosPerdidos += penalidad;
+        Mando.Vibrar(0.35f + penalidad * 0.06f, 0.3f);
         hud.Alerta("INFRACCIÓN: " + texto + $"  (-{penalidad})");
         string datos = JsonUtility.ToJson(new EventoInfraccion { infraccion = texto, penalidad = penalidad, velocidad_kmh = auto.velocidadKmh, limite_kmh = limiteActual, total_infracciones = infracciones.Count });
         radio?.Pedir("infraccion", datos, "Instructor: " + texto + ". Ten más cuidado.");
@@ -151,6 +152,7 @@ public class GestorSesion : MonoBehaviour
 
     void AlChocar(Collision c)
     {
+        if (c.relativeVelocity.magnitude > 2f) Mando.Vibrar(Mathf.Clamp01(c.relativeVelocity.magnitude / 15f), 0.35f);
         if (c.collider.GetComponentInParent<Peaton>() != null) return;   // lo registra el peatón
         if (modo == Modo.Escuela && Time.time - ultimoChoque > 2.5f)
         {

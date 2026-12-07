@@ -1,0 +1,14 @@
+newmtl Camisa
+Kd 0.2 0.4 0.8
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Piel
+Kd 0.8 0.6 0.45
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+

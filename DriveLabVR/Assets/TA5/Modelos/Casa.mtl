@@ -1,0 +1,49 @@
+newmtl Zocalo
+Kd 0.55 0.55 0.55
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Pared
+Kd 0.95 0.9 0.8
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Techo
+Kd 0.6 0.2 0.15
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Ladrillo
+Kd 0.6 0.3 0.2
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Marco
+Kd 0.95 0.95 0.95
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Puerta
+Kd 0.45 0.28 0.15
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Vidrio
+Kd 0.55 0.8 0.95
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+

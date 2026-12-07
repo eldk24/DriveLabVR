@@ -1,0 +1,14 @@
+newmtl Pantalon
+Kd 0.15 0.2 0.35
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Zapato
+Kd 0.1 0.1 0.1
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+

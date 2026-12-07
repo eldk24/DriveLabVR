@@ -1,0 +1,14 @@
+newmtl Piedra
+Kd 0.7 0.7 0.68
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Agua
+Kd 0.3 0.55 0.85
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+

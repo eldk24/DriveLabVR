@@ -17,7 +17,7 @@ public static class EntradaTeclado
     static int cuadroFoco = -1; static bool foco;
     static uint pidPropio;
 
-    static bool EnFoco()
+    internal static bool EnFoco()
     {
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
         if (cuadroFoco == Time.frameCount) return foco;

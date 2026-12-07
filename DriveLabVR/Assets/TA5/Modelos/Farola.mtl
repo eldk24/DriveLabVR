@@ -1,0 +1,14 @@
+newmtl Metal
+Kd 0.18 0.18 0.2
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Luz
+Kd 1.0 0.92 0.6
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+

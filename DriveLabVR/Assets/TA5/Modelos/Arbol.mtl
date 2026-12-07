@@ -1,0 +1,14 @@
+newmtl Tronco
+Kd 0.42 0.27 0.14
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+
+newmtl Hojas
+Kd 0.25 0.58 0.22
+Ka 0 0 0
+Ks 0.05 0.05 0.05
+d 1
+illum 2
+

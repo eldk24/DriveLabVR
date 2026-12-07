@@ -22,6 +22,8 @@ public class CabezaPiloto : MonoBehaviour
         }
     }
 
+    bool conStick;
+
     void Update()
     {
         float d = 0f;
@@ -29,6 +31,11 @@ public class CabezaPiloto : MonoBehaviour
         if (EntradaTeclado.Mantener(KeyCode.RightArrow)) d += 1f;
         if (d != 0f) objetivo = Mathf.Clamp(objetivo + d * velocidadGiro * Time.deltaTime, -giroMaximo, giroMaximo);
         else if (EntradaTeclado.Mantener(KeyCode.UpArrow) || EntradaTeclado.Mantener(KeyCode.DownArrow)) objetivo = 0f;   // mirar al frente
+        // Mando: el stick derecho mueve la cabeza (al soltarlo vuelve al frente); R3 mira al frente
+        float rx = Mando.StickDerX;
+        if (Mathf.Abs(rx) > 0.01f) { objetivo = rx * giroMaximo; conStick = true; }
+        else if (conStick) { objetivo = 0f; conStick = false; }
+        if (Mando.Presionar(Mando.Boton.R3)) objetivo = 0f;
         actual = Mathf.Lerp(actual, objetivo, 1f - Mathf.Exp(-suavizado * Time.deltaTime));
         transform.localRotation = Quaternion.Euler(0f, actual, 0f);
     }
