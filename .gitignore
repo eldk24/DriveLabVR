@@ -1,0 +1,25 @@
+# --- Unity (se regenera solo al abrir el proyecto) ---
+DriveLabVR/[Ll]ibrary/
+DriveLabVR/[Tt]emp/
+DriveLabVR/[Oo]bj/
+DriveLabVR/[Ll]ogs/
+DriveLabVR/[Bb]uild/
+DriveLabVR/[Uu]ser[Ss]ettings/
+DriveLabVR/*.csproj
+DriveLabVR/*.sln
+DriveLabVR/.vs/
+DriveLabVR/.vsconfig
+# Archivos de trabajo (modelos originales sin optimizar)
+DriveLabVR/_importar/
+_to_delete/
+
+# --- Secretos: NUNCA subir ---
+.env
+backend/.env
+
+# --- Datos generados ---
+backend/reportes/
+backend/ultimo_comando.log
+__pycache__/
+*.pyc
+.pytest_cache/

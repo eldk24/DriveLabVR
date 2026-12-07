@@ -1,0 +1,57 @@
+# CI/CD de DriveLab VR: pruebas → imágenes Docker → prueba de humo con Compose → publicación en GHCR
+name: DriveLab CI/CD
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", ".github/workflows/**"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  REGISTRO: ghcr.io/${{ github.repository_owner }}
+
+jobs:
+  pruebas:
+    name: Pruebas de la API
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend/api } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: backend/api/requirements.txt }
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -v tests
+
+  construir:
+    name: Construir y probar contenedores
+    needs: pruebas
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Levantar el stack con Docker Compose
+        run: |
+          cp .env.example .env && sed -i 's/^OPENAI_API_KEY=.*/OPENAI_API_KEY=/' .env
+          TAG=${{ github.sha }} REGISTRO=${{ env.REGISTRO }} docker compose up -d --build mosquitto api sensor-pulso
+      - name: Prueba de humo (salud + telemetría + IA)
+        run: |
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/salud && break; sleep 2; done
+          curl -sf -X POST localhost:8000/telemetria -H 'Content-Type: application/json' -d '{"sesion_id":"CI","modo":"pista","velocidad_kmh":100}'
+          curl -sf -X POST localhost:8000/ia/radio -H 'Content-Type: application/json' -d '{"modo":"pista","evento":"inicio_pista","datos":"{}"}'
+          sleep 3 && curl -sf localhost:8000/iot/estado | grep -q pulso && echo "Sensor IoT publicando por MQTT"
+      - name: Logs si falla
+        if: failure()
+        run: docker compose logs
+      - name: Publicar imágenes en GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          for s in api sensor; do
+            docker tag ${{ env.REGISTRO }}/drivelab-$s:${{ github.sha }} ${{ env.REGISTRO }}/drivelab-$s:latest
+            docker push ${{ env.REGISTRO }}/drivelab-$s:${{ github.sha }}
+            docker push ${{ env.REGISTRO }}/drivelab-$s:latest
+          done
+    permissions:
+      contents: read
+      packages: write

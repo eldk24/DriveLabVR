@@ -1,0 +1,4 @@
+"Lamborghini Aventador SVJ Roadster" por VTDAT23
+https://sketchfab.com/3d-models/lamborghini-aventador-svj-roadster-2b841cb8212c4cfea2a05a05bda35873
+Licencia CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Modificaciones: se quitaron accesorios (cámaras GoPro, celular) y se simplificaron ruedas y suspensión para VR.

@@ -1,0 +1,13 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes:
+  - enabled: 1
+    path: Assets/Scenes/DriveLab.unity
+    guid: 17cbd32884bb58c4b95264155c55b73b
+  m_configObjects:
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: e92a2a053a0b7504eb5d759e284b6ef6, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 1336859274450e1488fc4b5b784ac920, type: 2}

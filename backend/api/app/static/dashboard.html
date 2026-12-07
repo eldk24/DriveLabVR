@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DriveLab VR · Telemetría en vivo</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root { --fondo:#0b0f1a; --panel:#141b2d; --borde:#24304d; --texto:#e8eefc; --suave:#8a98b8; --cian:#2de2ff; --rojo:#ff4d5e; --verde:#3dff9a; --ambar:#ffc23d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Segoe UI, Arial, sans-serif; background:var(--fondo); color:var(--texto); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:16px 28px; border-bottom:1px solid var(--borde); }
+  h1 { margin:0; font-size:22px; letter-spacing:1px; } h1 span { color:var(--cian); }
+  .estado { display:flex; gap:10px; font-size:13px; }
+  .chip { padding:4px 10px; border-radius:20px; background:var(--panel); border:1px solid var(--borde); }
+  .ok { color:var(--verde); } .mal { color:var(--rojo); }
+  main { display:grid; grid-template-columns:repeat(12,1fr); gap:16px; padding:20px 28px; }
+  .card { background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:16px; }
+  .kpi { grid-column:span 3; } .kpi .v { font-size:38px; font-weight:700; } .kpi .l { color:var(--suave); font-size:13px; }
+  .graf { grid-column:span 8; height:320px; } .lado { grid-column:span 4; }
+  .tabla { grid-column:span 12; }
+  table { width:100%; border-collapse:collapse; font-size:14px; } th, td { text-align:left; padding:8px; border-bottom:1px solid var(--borde); }
+  th { color:var(--suave); font-weight:600; }
+  .apr { color:var(--verde); } .des { color:var(--rojo); }
+  @media (max-width:900px) { .kpi { grid-column:span 6; } .graf, .lado { grid-column:span 12; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>DRIVELAB <span>VR</span> · Telemetría en vivo</h1>
+  <div class="estado"><span class="chip" id="api">API …</span><span class="chip" id="mqtt">MQTT …</span><span class="chip" id="ia">IA …</span></div>
+</header>
+<main>
+  <div class="card kpi"><div class="l">Velocidad</div><div class="v" id="vel">0</div><div class="l">km/h</div></div>
+  <div class="card kpi"><div class="l">RPM · Marcha</div><div class="v" id="rpm">0</div><div class="l" id="marcha">Marcha N</div></div>
+  <div class="card kpi"><div class="l">Pulso del conductor (IoT)</div><div class="v" id="pulso">--</div><div class="l">bpm</div></div>
+  <div class="card kpi"><div class="l">Sesión</div><div class="v" id="modo" style="font-size:26px">—</div><div class="l" id="sesion">sin sesión</div></div>
+  <div class="card graf"><canvas id="g"></canvas></div>
+  <div class="card lado"><h3 style="margin-top:0">Ranking · mejor vuelta</h3><table id="ranking"></table></div>
+  <div class="card tabla"><h3 style="margin-top:0">Últimas sesiones</h3><table id="sesiones"></table></div>
+</main>
+<script>
+const g = new Chart(document.getElementById('g'), {
+  type: 'line',
+  data: { labels: [], datasets: [
+    { label: 'Velocidad (km/h)', data: [], borderColor: '#2de2ff', tension: .3, pointRadius: 0, yAxisID: 'y' },
+    { label: 'Pulso (bpm)', data: [], borderColor: '#ff4d5e', tension: .3, pointRadius: 0, yAxisID: 'y' },
+    { label: 'Acelerador %', data: [], borderColor: '#3dff9a', tension: .3, pointRadius: 0, yAxisID: 'y2' },
+    { label: 'Freno %', data: [], borderColor: '#ffc23d', tension: .3, pointRadius: 0, yAxisID: 'y2' } ] },
+  options: { animation: false, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#e8eefc' } } },
+    scales: { x: { display: false }, y: { ticks: { color: '#8a98b8' }, grid: { color: '#24304d' } },
+              y2: { position: 'right', min: 0, max: 100, ticks: { color: '#8a98b8' }, grid: { display: false } } } }
+});
+const $ = id => document.getElementById(id);
+const fmt = s => s ? `${Math.floor(s/60)}:${(s%60).toFixed(3).padStart(6,'0')}` : '—';
+
+async function salud() {
+  try { const s = await (await fetch('/salud')).json();
+    $('api').innerHTML = '<span class="ok">● API en línea</span>';
+    $('mqtt').innerHTML = s.mqtt === 'conectado' ? '<span class="ok">● MQTT</span>' : '<span class="mal">● MQTT</span>';
+    $('ia').textContent = 'IA: ' + s.ia;
+  } catch { $('api').innerHTML = '<span class="mal">● API caída</span>'; }
+}
+async function telemetria() {
+  const l = await (await fetch('/telemetria/ultimas?limite=150')).json();
+  if (!l.length) return;
+  const u = l[l.length - 1];
+  $('vel').textContent = Math.round(u.velocidad_kmh); $('rpm').textContent = Math.round(u.rpm);
+  $('marcha').textContent = 'Marcha ' + (u.velocidad_kmh < 1 ? 'N' : u.marcha);
+  $('pulso').textContent = u.pulso_bpm ? Math.round(u.pulso_bpm) : '--';
+  $('modo').textContent = u.modo === 'escuela' ? 'Escuela' : 'Pista';
+  $('sesion').textContent = u.sesion_id + (u.modo === 'pista' ? ' · vuelta ' + u.vuelta : ' · límite ' + u.limite_kmh);
+  g.data.labels = l.map(x => x.id);
+  g.data.datasets[0].data = l.map(x => x.velocidad_kmh);
+  g.data.datasets[1].data = l.map(x => x.pulso_bpm);
+  g.data.datasets[2].data = l.map(x => x.acelerador * 100);
+  g.data.datasets[3].data = l.map(x => x.freno * 100);
+  g.update();
+}
+async function tablas() {
+  const r = await (await fetch('/ranking')).json();
+  $('ranking').innerHTML = '<tr><th>#</th><th>Piloto</th><th>Tiempo</th></tr>' + r.map((x,i) => `<tr><td>${i+1}</td><td>${x.alumno}</td><td>${fmt(x.mejor)}</td></tr>`).join('');
+  const s = await (await fetch('/sesiones?limite=10')).json();
+  $('sesiones').innerHTML = '<tr><th>Sesión</th><th>Alumno</th><th>Modo</th><th>Resultado</th><th>Vel. máx</th><th>Pulso prom.</th></tr>' +
+    s.map(x => `<tr><td>${x.sesion_id}</td><td>${x.alumno}</td><td>${x.modo}</td><td>${x.modo === 'escuela'
+      ? `<span class="${x.aprobado ? 'apr' : 'des'}">${x.nota}/20 ${x.aprobado ? 'Aprobado' : 'Desaprobado'}</span>`
+      : 'Mejor vuelta ' + fmt(x.mejor_vuelta_s)}</td><td>${Math.round(x.velocidad_max_kmh)} km/h</td><td>${x.pulso_promedio ?? '--'}</td></tr>`).join('');
+}
+setInterval(() => telemetria().catch(()=>{}), 1000);
+setInterval(() => { salud(); tablas().catch(()=>{}); }, 4000);
+salud(); tablas().catch(()=>{}); telemetria().catch(()=>{});
+</script>
+</body>
+</html>

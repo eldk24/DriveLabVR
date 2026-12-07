@@ -1,0 +1,57 @@
+# DriveLab VR - backend completo: broker MQTT, API (FastAPI + OpenAI), sensor IoT simulado y n8n.
+# Uso:  copiar .env.example a .env, poner OPENAI_API_KEY y ejecutar:  docker compose up -d --build
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: drivelab-mqtt
+    ports: ["1884:1883", "9002:9001"]   # 1883 ya lo usa otro broker en la laptop
+    volumes: ["./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro"]
+    restart: unless-stopped
+
+  api:
+    build: ./api
+    image: ${REGISTRO:-drivelab}/drivelab-api:${TAG:-local}
+    container_name: drivelab-api
+    ports: ["8000:8000"]
+    environment:
+      MQTT_BROKER: ${MQTT_BROKER:-mosquitto}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/drivelab-sesion
+    volumes: ["datos-api:/data"]
+    depends_on: [mosquitto]
+    restart: unless-stopped
+
+  sensor-pulso:
+    build: ./iot
+    image: ${REGISTRO:-drivelab}/drivelab-sensor:${TAG:-local}
+    container_name: drivelab-sensor-pulso
+    environment: { MQTT_BROKER: mosquitto }
+    depends_on: [mosquitto]
+    restart: unless-stopped
+
+  n8n:
+    image: n8nio/n8n:1.72.1
+    container_name: drivelab-n8n
+    ports: ["5678:5678"]
+    environment:
+      N8N_SECURE_COOKIE: "false"
+      GENERIC_TIMEZONE: America/Lima
+      TZ: America/Lima
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      N8N_RESTRICT_FILE_ACCESS_TO: /reportes
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+    # Importa y activa el flujo RPA en cada arranque (sin pasos manuales)
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "n8n import:workflow --input=/workflows/drivelab_workflow.json && n8n update:workflow --id=DriveLabRPA00001 --active=true; exec n8n start"
+    volumes: ["datos-n8n:/home/node/.n8n", "./n8n:/workflows:ro", "./reportes:/reportes"]
+    restart: unless-stopped
+
+volumes:
+  datos-api:
+  datos-n8n:

@@ -1,0 +1,441 @@
+[
+  {
+    "name": "DriveLab VR - Reportes y alertas automáticas",
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "drivelab-sesion",
+          "responseMode": "onReceived",
+          "options": {}
+        },
+        "name": "Sesión terminada (Webhook)",
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2,
+        "position": [
+          0,
+          0
+        ],
+        "webhookId": "drivelab-sesion"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://api:8000/ia/reporte",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json.body) }}",
+          "options": {}
+        },
+        "name": "Reporte con IA (API)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          260,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const s = $('Sesión terminada (Webhook)').first().json.body;\nconst reporte = $json.reporte;\nconst titulo = s.modo === 'escuela'\n  ? `🚗 Simulacro de manejo - ${s.alumno}\\nNota: ${s.nota}/20 ${s.aprobado ? '✅ APROBADO' : '❌ DESAPROBADO'}`\n  : `🏁 Sesión de pista - ${s.alumno}\\nMejor vuelta: ${Number(s.mejor_vuelta_s).toFixed(3)} s`;\nconst alerta = (s.modo === 'escuela' && !s.aprobado) || (s.infracciones || []).some(i => i.includes('peatón'));\nreturn [{ json: { mensaje: `${titulo}\\nSesión: ${s.sesion_id}\\n\\n${reporte}`, alerta, sesion: s } }];"
+        },
+        "name": "Armar mensaje",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          520,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://api:8000/telegram/enviar",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ texto: $json.mensaje }) }}",
+          "options": {}
+        },
+        "name": "Enviar reporte (Telegram)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          780,
+          -100
+        ],
+        "notes": "Envía por Telegram a través de la API (el token está en backend/.env)",
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://api:8000/telegram/enviar",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ texto: `⚠️ ALERTA PARA EL INSTRUCTOR\\n${ $json.sesion.alumno } necesita refuerzo antes del examen.\\nInfracciones: ${ ($json.sesion.infracciones || []).join(', ') }` }) }}",
+          "options": {}
+        },
+        "name": "Alerta al instructor (Telegram)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          1040,
+          100
+        ],
+        "notes": "Envía por Telegram a través de la API (el token está en backend/.env)",
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "rule": {
+            "interval": [
+              {
+                "field": "days",
+                "triggerAtHour": 20
+              }
+            ]
+          }
+        },
+        "name": "Todos los días 8 p. m.",
+        "type": "n8n-nodes-base.scheduleTrigger",
+        "typeVersion": 1.2,
+        "position": [
+          0,
+          360
+        ]
+      },
+      {
+        "parameters": {
+          "url": "http://api:8000/ranking",
+          "options": {}
+        },
+        "name": "Consultar ranking (API)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          260,
+          360
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const filas = $input.all().map((i, n) => `${n + 1}. ${i.json.alumno} - ${Number(i.json.mejor).toFixed(3)} s`);\nreturn [{ json: { mensaje: '🏆 Ranking DriveLab Raceway\\n' + (filas.join('\\n') || 'Sin vueltas registradas hoy') } }];"
+        },
+        "name": "Formatear ranking",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          520,
+          360
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://api:8000/telegram/enviar",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ texto: $json.mensaje }) }}",
+          "options": {}
+        },
+        "name": "Publicar ranking (Telegram)",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          780,
+          360
+        ],
+        "notes": "Envía por Telegram a través de la API (el token está en backend/.env)",
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "operation": "toText",
+          "sourceProperty": "mensaje",
+          "binaryPropertyName": "data",
+          "options": {
+            "fileName": "={{ $json.sesion.sesion_id }}.md"
+          }
+        },
+        "name": "Reporte a archivo",
+        "type": "n8n-nodes-base.convertToFile",
+        "typeVersion": 1.1,
+        "position": [
+          780,
+          -300
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "write",
+          "fileName": "=/reportes/{{ $('Armar mensaje').item.json.sesion.sesion_id }}_{{ $('Armar mensaje').item.json.sesion.alumno.replace(/\\s+/g,'_') }}.md",
+          "dataPropertyName": "data",
+          "options": {}
+        },
+        "name": "Guardar reporte",
+        "type": "n8n-nodes-base.readWriteFile",
+        "typeVersion": 1,
+        "position": [
+          1040,
+          -300
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "toText",
+          "sourceProperty": "mensaje",
+          "binaryPropertyName": "data",
+          "options": {
+            "fileName": "ranking.md"
+          }
+        },
+        "name": "Ranking a archivo",
+        "type": "n8n-nodes-base.convertToFile",
+        "typeVersion": 1.1,
+        "position": [
+          780,
+          520
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "write",
+          "fileName": "=/reportes/ranking_{{ $now.toFormat('yyyy-LL-dd') }}.md",
+          "dataPropertyName": "data",
+          "options": {}
+        },
+        "name": "Guardar ranking",
+        "type": "n8n-nodes-base.readWriteFile",
+        "typeVersion": 1,
+        "position": [
+          1040,
+          520
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict"
+            },
+            "conditions": [
+              {
+                "id": "c1",
+                "leftValue": "={{ $json.alerta }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "name": "¿Requiere atención?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2,
+        "position": [
+          780,
+          120
+        ]
+      },
+      {
+        "parameters": {
+          "jsCode": "const s = $json.sesion;\nreturn [{ json: { mensaje: `ALERTA PARA EL INSTRUCTOR\\n${s.alumno} necesita refuerzo antes del examen.\\nNota: ${s.nota}/20\\nInfracciones: ${(s.infracciones || []).join(', ')}`, sesion: s } }];"
+        },
+        "name": "Armar alerta",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          1040,
+          240
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "toText",
+          "sourceProperty": "mensaje",
+          "binaryPropertyName": "data",
+          "options": {
+            "fileName": "alerta.md"
+          }
+        },
+        "name": "Alerta a archivo",
+        "type": "n8n-nodes-base.convertToFile",
+        "typeVersion": 1.1,
+        "position": [
+          1300,
+          240
+        ]
+      },
+      {
+        "parameters": {
+          "operation": "write",
+          "fileName": "=/reportes/ALERTA_{{ $('Armar alerta').item.json.sesion.sesion_id }}.md",
+          "dataPropertyName": "data",
+          "options": {}
+        },
+        "name": "Guardar alerta",
+        "type": "n8n-nodes-base.readWriteFile",
+        "typeVersion": 1,
+        "position": [
+          1560,
+          240
+        ]
+      }
+    ],
+    "connections": {
+      "Sesión terminada (Webhook)": {
+        "main": [
+          [
+            {
+              "node": "Reporte con IA (API)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Reporte con IA (API)": {
+        "main": [
+          [
+            {
+              "node": "Armar mensaje",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Armar mensaje": {
+        "main": [
+          [
+            {
+              "node": "Enviar reporte (Telegram)",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "¿Requiere atención?",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Reporte a archivo",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "¿Requiere atención?": {
+        "main": [
+          [
+            {
+              "node": "Alerta al instructor (Telegram)",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Armar alerta",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Todos los días 8 p. m.": {
+        "main": [
+          [
+            {
+              "node": "Consultar ranking (API)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Consultar ranking (API)": {
+        "main": [
+          [
+            {
+              "node": "Formatear ranking",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Formatear ranking": {
+        "main": [
+          [
+            {
+              "node": "Publicar ranking (Telegram)",
+              "type": "main",
+              "index": 0
+            },
+            {
+              "node": "Ranking a archivo",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Reporte a archivo": {
+        "main": [
+          [
+            {
+              "node": "Guardar reporte",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ranking a archivo": {
+        "main": [
+          [
+            {
+              "node": "Guardar ranking",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Armar alerta": {
+        "main": [
+          [
+            {
+              "node": "Alerta a archivo",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Alerta a archivo": {
+        "main": [
+          [
+            {
+              "node": "Guardar alerta",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "active": false,
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "id": "DriveLabRPA00001"
+  }
+]
